@@ -1875,7 +1875,8 @@ const PAGES={
 function renderMain(){$('#main').innerHTML=PAGES[UI.tab]();if(UI.tab==='talk')$('#tkTxt').value=UI.draft||'';paint();$('#tkFigs')?.querySelectorAll('.fig').forEach(f=>f.classList.remove('enter'))}
 let paintQ=false;
 function paintSoon(){if(paintQ)return;paintQ=true;queueMicrotask(()=>{paintQ=false;paint()})}
-function paint(){if(UI.tab==='inv')UI.tab='talk';if(UI.tab==='talk'){paintTalk();stageFlags();paintInv()}if(UI.tab==='rail')paintRail();if(UI.tab==='battle')paintBattle();renderSheet();drawModal();paintDock();cutPump();sanPump();privPump();oppPump();milPump();rollReqPump();sanFxPump();goTabPump();if(isGm()){trigPump();histPump();stubPump();runLive();recPump();guideMigrate()}sfxRoomPump();invPump();if(!CUT.preT||Date.now()-CUT.preT>15000){CUT.preT=Date.now();setTimeout(cutPreload,500)}}
+function tabBt(){return UI.tab==='battle'||(typeof stbOn==='function'&&stbOn())}
+function paint(){if(UI.tab==='inv')UI.tab='talk';if(UI.tab==='talk'){paintTalk();stageFlags();paintInv()}if(UI.tab==='rail')paintRail();if(tabBt())paintBattle();renderSheet();drawModal();paintDock();cutPump();sanPump();privPump();oppPump();milPump();rollReqPump();sanFxPump();goTabPump();if(isGm()){trigPump();histPump();stubPump();runLive();recPump();guideMigrate()}sfxRoomPump();invPump();if(!CUT.preT||Date.now()-CUT.preT>15000){CUT.preT=Date.now();setTimeout(cutPreload,500)}}
 
 /* ---------- 타자기 ---------- */
 /* 대사 꾸미기: {떨림}…{/} 같은 모양 태그, {느리게}/{빠르게} 속도, {쉼 1}, 그리고 그 글자에 닿을 때 터지는 {흔들림}{섬광}{효과음 쾅}{표정 놀람}{동작 놀람} */
@@ -2139,7 +2140,7 @@ function validBackup(b){return okMap(b)&&b.v===1&&okMap(b.data)&&okMap(b.data.ch
 /* ---------- 액션 ---------- */
 const A={
  tab(e){if(UI.tab==='talk')UI.draft=$('#tkTxt')?.value||'';UI.tab=e.dataset.v;UI.log=false;renderNav();renderMain();if(UI.tab==='talk')dlgHold()},
- master(){UI.master=!UI.master;UI.routeEdit=false;renderNav();if(UI.tab==='rail'||UI.tab==='battle')renderMain();else paint()},
+ master(){UI.master=!UI.master;UI.routeEdit=false;renderNav();if(UI.tab==='rail'||tabBt())renderMain();else paint()},
  backup(){openModal('백업',backupModal);M.wide=NET.on&&NET.gm;drawModal()},
  openSheet(){UI.sheet=true;renderSheet()},closeSheet(){UI.sheet=false;renderSheet();paint()},
  closeModal,
@@ -2534,8 +2535,8 @@ async function playReveal(d){const host=$('#jbFx');if(!host)return;CS.cur=d;cons
  if(d.victim){const k=d.victim;delete HOLD[k];JB_SIG={};paintBattle();SFX.play(d.ex?'heavy':'hit');fxClass(k,'hurt',560);$('.jb')?.classList.add('jolt');setTimeout(()=>$('.jb')?.classList.remove('jolt'),380);if(d.n>0)popOn(k,String(d.n),d.ex?'big':'');else popOn(k,'막힘','soft');if(d.ev.length){await sleep(160);popOn(k,d.ev.join(' · '),'ev');SFX.play('down')}}
  else{SFX.play(d.res==='jam'?'block':d.res==='evade'?'miss':'miss');if(d.res==='evade')fxClass(d.to,'dodge',560)}
  await sleep(d.victim?880:640);host.classList.remove('on');host.innerHTML='';CS.cur=null}
-async function csRun(){if(CS.busy)return;CS.busy=true;try{while(CS.q.length){const d=CS.q.shift();try{await playReveal(d)}catch(e){console.error(e)}}}finally{CS.busy=false;CS.skip=false;Object.keys(HOLD).forEach(k=>delete HOLD[k]);JB_SIG={};if(UI.tab==='battle')paintBattle()}}
-document.addEventListener('coc-fx',e=>{const d=e.detail;if(UI.tab!=='battle'){delete HOLD[d.victim];return}
+async function csRun(){if(CS.busy)return;CS.busy=true;try{while(CS.q.length){const d=CS.q.shift();try{await playReveal(d)}catch(e){console.error(e)}}}finally{CS.busy=false;CS.skip=false;Object.keys(HOLD).forEach(k=>delete HOLD[k]);JB_SIG={};if(tabBt())paintBattle()}}
+document.addEventListener('coc-fx',e=>{const d=e.detail;if(!tabBt()){delete HOLD[d.victim];return}
  switch(d.type){case'reveal':if(FXSET.cs){CS.q.push(d);csRun()}else{if(d.r&&d.mode==='fight')SFX.play('clash');SFX.play(d.victim?'hit':'miss');if(d.victim){popOn(d.victim,String(d.n),'')}}break;
   case'heal':SFX.play(d.ok?'protect':'miss');if(d.n)popOn(d.k,'+'+d.n,'heal');break;case'down':SFX.play('down');break;case'turn':SFX.play('tick','bat');break;case'round':SFX.play('bell');break;case'over':SFX.play('bell');break;case'declare':SFX.play('tick','bat');break}});
 function fxSetPanel(){return`<div class="plate dbg">${volHTML()}
@@ -2578,7 +2579,7 @@ Object.assign(A,{
 Object.assign(CHANGE,{jbPc(el){const id=el.dataset.v;if(el.checked){if(!units().some(u=>u.char===id))Store.set(`${BTP}/units/${uid()}`,{side:'pc',char:id,resp:0})}else{const u=units().find(u=>u.char===id);if(u){Store.set(`${BTP}/order`,(BT().order||[]).filter(x=>x!==u.k),true);Store.set(`${BTP}/units/${u.k}`,null)}}}});
 document.addEventListener('change',ev=>{if(ev.target.id==='jbPb')UI.jb.pb=ev.target.checked;if(ev.target.id==='jbRw'){UI.jb.rw=+ev.target.value;paintBattle()}});
 // 명령창은 위아래 화살표로도 고를 수 있다
-document.addEventListener('keydown',ev=>{if(UI.tab!=='battle'||!['ArrowUp','ArrowDown'].includes(ev.key)||ev.target.closest?.('input,textarea,select'))return;const L=$$('#jbCmd .jb-list button:not(:disabled)');if(!L.length)return;ev.preventDefault();const i=L.indexOf(document.activeElement),n=(i+(ev.key==='ArrowDown'?1:-1)+L.length)%L.length;L[i<0?0:n].focus()});
+document.addEventListener('keydown',ev=>{if(!tabBt()||!['ArrowUp','ArrowDown'].includes(ev.key)||ev.target.closest?.('input,textarea,select'))return;const L=$$('#jbCmd .jb-list button:not(:disabled)');if(!L.length)return;ev.preventDefault();const i=L.indexOf(document.activeElement),n=(i+(ev.key==='ArrowDown'?1:-1)+L.length)%L.length;L[i<0?0:n].focus()});
 
 function battleTest(eq){
  eq(oppVerdict({lv:3,val:40},{lv:2,val:90}),'a','높은 등급 승');eq(oppVerdict({lv:2,val:40},{lv:2,val:90}),'b','동률은 높은 기능값');eq(oppVerdict({lv:2,val:50},{lv:2,val:50}),'roll','기능값도 같으면 다시 굴림');eq(oppVerdict({lv:1,val:50},{lv:0,val:90}),'none','둘 다 실패');eq(oppVerdict({lv:2,val:10},{lv:1,val:90}),'a','성공이 실패를 이김');
@@ -3370,7 +3371,7 @@ async function recEvents(id){const r=(gmGet().rec||{})[id]||{},old=Object.values
 function recStart(){if(recCur())return;const id=uid(),st={...(Store.get('play/stagefx')||{})},sc=Store.get('play/scene')||{};gmSet(`rec/${id}`,{name:`${recAll().length+1}회차`,t0:nowT(),o:Date.now(),v2:1,n:0,order:Store.get('play/castOrder')||null,init:{st,scene:{name:sc.name||'',bg:sc.bg||''},fig:[...new Map(stageList().filter(m=>m.sp&&m.sp!=='nar').map(m=>[m.sp,{sp:m.sp,ex:m.ex||0}])).values()].slice(-8)}});gmSet('recOn',id);REC.ready=true;REC.n=0;REC.co=JSON.stringify(Store.get('play/castOrder')||{});REC.fig=JSON.stringify(Store.get('play/fig')||{});REC.fex=JSON.stringify(Store.get('play/figEx')||{});REC.seenP=new Set(privList().map(m=>m.k));REC.seenT=new Set(talkList().map(m=>m.k));REC.seenD=new Set(diceList().map(m=>m.k));REC.seenC=new Set(vals(Store.get('play/inv/clues')).map(m=>m.k));REC.seenB=new Set(vals(BT().log).map(m=>m.k));BREC.sig='';BREC.pos={};BREC.on=false;toast('녹화를 시작했어요');runLive?.()}
 function recStop(){const id=recCur();if(!id)return;gmSet(`rec/${id}/n`,REC.n);gmSet(`rec/${id}/t1`,nowT());gmSet('recOn',null);toast('녹화를 멈췄어요');runLive?.()}
 const BREC={sig:'',pos:{},t:0};
-function batSnap(id){const B=BT(),L=units();if(!B.round||UI.tab!=='battle'){if(BREC.sig){recEv({t:nowT(),k:'bend'},id);BREC.sig='';BREC.pos={};BREC.on=false}return}const u=L.filter(x=>!x.fled).map(x=>{const c=uChar(x);return{k:x.k,n:uName(x),s:x.side==='foe'?'f':'p',hp:uHp(x),max:uHpMax(x),img:c?.portrait||c?.stands?.[0]?.img||'',x:x.gx,y:x.gy,sz:x.sz||1}}),g=B.grid?.on?{on:1,bg:B.grid.bg||'',cols:+B.grid.cols||20,rows:+B.grid.rows||14}:null,cur=B.cur?.k||'',sig=JSON.stringify([u,g,cur,B.round]);if(sig===BREC.sig)return;const mv=g&&BREC.grid?u.filter(x=>BREC.pos[x.k]&&(BREC.pos[x.k][0]!==x.x||BREC.pos[x.k][1]!==x.y)).map(x=>x.n):[];BREC.grid=!!g;BREC.sig=sig;BREC.pos=Object.fromEntries(u.map(x=>[x.k,[x.x,x.y]]));BREC.on=true;recEv({t:nowT(),k:'bsnap',u,g,cur,r:B.round,...(mv.length?{mv:1,txt:`${mv.join(', ')} 이동`}:{})},id)}
+function batSnap(id){const B=BT(),L=units();if(!B.round||!tabBt()){if(BREC.sig){recEv({t:nowT(),k:'bend'},id);BREC.sig='';BREC.pos={};BREC.on=false}return}const u=L.filter(x=>!x.fled).map(x=>{const c=uChar(x);return{k:x.k,n:uName(x),s:x.side==='foe'?'f':'p',hp:uHp(x),max:uHpMax(x),img:c?.portrait||c?.stands?.[0]?.img||'',x:x.gx,y:x.gy,sz:x.sz||1}}),g=B.grid?.on?{on:1,bg:B.grid.bg||'',cols:+B.grid.cols||20,rows:+B.grid.rows||14}:null,cur=B.cur?.k||'',sig=JSON.stringify([u,g,cur,B.round]);if(sig===BREC.sig)return;const mv=g&&BREC.grid?u.filter(x=>BREC.pos[x.k]&&(BREC.pos[x.k][0]!==x.x||BREC.pos[x.k][1]!==x.y)).map(x=>x.n):[];BREC.grid=!!g;BREC.sig=sig;BREC.pos=Object.fromEntries(u.map(x=>[x.k,[x.x,x.y]]));BREC.on=true;recEv({t:nowT(),k:'bsnap',u,g,cur,r:B.round,...(mv.length?{mv:1,txt:`${mv.join(', ')} 이동`}:{})},id)}
 async function recResume(id){REC.ready='wait';const ev=await recEvents(id),r=(gmGet().rec||{})[id]||{},last=Math.max(r.t0||0,...ev.map(e=>e.t||0));REC.n=ev.length;REC.co=JSON.stringify(Store.get('play/castOrder')||{});for(const m of talkList())if((m.t||0)<=last)REC.seenT.add(m.k);for(const e of diceList())if((e.t||0)<=last)REC.seenD.add(e.k);for(const c of vals(Store.get('play/inv/clues')))if((c.at||0)<=last)REC.seenC.add(c.k);for(const l of vals(BT().log))if((l.t||0)<=last)REC.seenB.add(l.k);for(const m of privList())if((m.t||0)<=last)REC.seenP.add(m.k);REC.fig=JSON.stringify(Store.get('play/fig')||{});REC.fex=JSON.stringify(Store.get('play/figEx')||{});BREC.on=!!BT().round;REC.ready=true}
 function recFig(id){const co=JSON.stringify(Store.get('play/castOrder')||{});if(co!==REC.co){REC.co=co;recEv({t:nowT(),k:'corder',o:JSON.parse(co)},id)}const f=JSON.stringify(Store.get('play/fig')||{});if(f!==REC.fig){const a=JSON.parse(REC.fig),b=JSON.parse(f);for(const[sp,v]of Object.entries(b)){const o=a[sp]||{};if(!!v.on===!!o.on&&(v.off||0)===(o.off||0)&&(v.ex||0)===(o.ex||0))continue;if(v.on)recEv({t:nowT(),k:'fig',sp,on:true,ex:v.ex||0},id);else if(o.on||v.off)recEv({t:nowT(),k:'fig',sp,on:false},id)}REC.fig=f}const x=JSON.stringify(Store.get('play/figEx')||{});if(x!==REC.fex){const a=JSON.parse(REC.fex),b=JSON.parse(x);for(const[sp,v]of Object.entries(b))if(JSON.stringify(a[sp])!==JSON.stringify(v))recEv({t:nowT(),k:'figex',sp,ex:v.ex||0},id);REC.fex=x}}
 function recPriv(id){for(const m of privList()){if(REC.seenP.has(m.k))continue;REC.seenP.add(m.k);if(m.kind==='roll'){const who=m.by||'';recEv({t:m.t||nowT(),k:'sroll',ho:m.hide?'@gm':(hoIdOfUser(who)||'@gm'),who:m.who||'',skill:m.skill||m.lbl||'',val:m.val??'',grade:m.grade||''},id)}else if(m.kind==='msg'&&!m.out&&!m.spy&&m.from!==ME&&!m.as)recEv({t:m.t||nowT(),k:'wsp',ho:hoIdOfUser(m.from)||'@gm',who:m.from||'',txt:m.txt||''},id)}}
@@ -4014,11 +4015,11 @@ function snapState(){return JSON.stringify({b:Store.get(BTP)||null,c:Object.from
 function restoreState(j){const o=JSON.parse(j);Store.set(BTP,o.b,true);
  for(const[id,v]of Object.entries(o.c))if(CH(id))for(const k of['cur','cond','mad','weapons','res'])Store.set(`chars/${id}/${k}`,v[k]??(k==='weapons'?[]:{}),true);
  vals(BT().log).forEach(l=>FX_DONE.add(l.k));if(UI.jb.sel&&!unitRaw(UI.jb.sel))UI.jb.sel='';saveSoon();paintSoon()}
-function undoWrap(label,fn){if(UI.tab!=='battle')return fn();const before=snapState();const r=fn();
+function undoWrap(label,fn){if(!tabBt())return fn();const before=snapState();const r=fn();
  if(snapState()!==before){UNDO.past.push({s:before,label});if(UNDO.past.length>50)UNDO.past.shift();UNDO.future=[]}return r}
 function undo(){const p=UNDO.past.pop();if(!p)return toast('되돌릴 행동이 없어요');UNDO.future.push({s:snapState(),label:p.label});restoreState(p.s);toast(`되돌림: ${p.label}`)}
 function redo(){const f=UNDO.future.pop();if(!f)return toast('다시 할 행동이 없어요');UNDO.past.push({s:snapState(),label:f.label});restoreState(f.s);toast(`다시 함: ${f.label}`)}
-document.addEventListener('keydown',ev=>{if(UI.tab!=='battle'||!(ev.ctrlKey||ev.metaKey)||ev.key.toLowerCase()!=='z')return;if(ev.target.closest?.('input,textarea,select'))return;ev.preventDefault();ev.shiftKey?redo():undo()});
+document.addEventListener('keydown',ev=>{if(!tabBt()||!(ev.ctrlKey||ev.metaKey)||ev.key.toLowerCase()!=='z')return;if(ev.target.closest?.('input,textarea,select'))return;ev.preventDefault();ev.shiftKey?redo():undo()});
 
 Object.assign(A,{undo,redo});
 /* ---------- 연출과 효과음 (coc-fx 신호를 받아 재생) ---------- */
@@ -4148,7 +4149,7 @@ const NET={on:false,room:'',gm:false,meta:{},members:{},conn:false,quiet:0,subs:
   for(const[p,skip]of NET_TREE)for(const ty of['added','changed','removed'])S.push(F.on(this.b('d/'+encP(p)),ty,(k,v)=>{k=decK(k);if(!skip.includes(k))this.apply(p,k,ty==='removed'?null:v)}));
   for(const ty of['added','changed'])S.push(F.on(this.b('imgs'),ty,(k,v)=>{if(IMG[k]===v)return;IMG[k]=v;if(IDB.db)IDB.put('imgs',k,v).catch(()=>{});paintSoon()}));
   S.push(F.on(this.b('meta'),'value',(k,v)=>{this.meta=v||{};if(this.meta.banned?.[encK(ME)])return netKicked();const g=!!this.meta.gms?.[encK(ME)];
-   if(g!==this.gm){this.gm=g;if(!g)UI.master=false;toast(g?'마스터 권한을 받았어요':'마스터 권한이 해제됐어요');renderNav();if(UI.tab==='battle'||UI.tab==='rail')renderMain()}paintSoon()}));
+   if(g!==this.gm){this.gm=g;if(!g)UI.master=false;toast(g?'마스터 권한을 받았어요':'마스터 권한이 해제됐어요');renderNav();if(tabBt()||UI.tab==='rail')renderMain()}paintSoon()}));
   S.push(F.on(this.b('members'),'value',(k,v)=>{this.members=v||{};paintNet()}));
   const pv=this.b('priv/'+encK(name));for(const ty of['added','changed','removed'])S.push(F.on(pv,ty,(k,v)=>{k=decK(k);if(ty==='removed')delete PRIV.box[k];else PRIV.box[k]=dec(v);privPump();if(M.title==='쪽지')drawModal()}));
    F.get(pv).then(o=>{for(const k in o||{})if(k[0]!=='_')PRIV.box[decK(k)]=dec(o[k]);privPump()}).catch(()=>{});
@@ -4588,7 +4589,7 @@ function sfxTry(k){SFX.init();if(String(k).startsWith('bgm_'))return bgmPreview(
  if(['dice','chat','voice'].includes(k))return toast('넣은 소리가 없어서 조용해요');if(STORY_KEYS.has(k))return STORY.play(k);SFX.play(k)}
 let SFX_SIG='';function sfxRoomPump(){const o=Store.get('play/sfx')||{},sig=Object.entries(o).map(([k,v])=>k+':'+String(v).length).join('|');if(sig===SFX_SIG)return;const old=SFX_SIG;SFX_SIG=sig;if(old===''&&!sig)return;if(SFX.ctx)for(const k of SFX_KEYS)SFX.load(k)}
 const sfxHas=k=>!!SFX.buf[k];
-const sfxRefresh=()=>{if(UI.tab==='battle')paintHud?.();drawModal()};
+const sfxRefresh=()=>{if(tabBt())paintHud?.();drawModal()};
 Object.assign(A,{
  sfxTry(e){sfxTry(e.dataset.v)},
  sfxOpen(){openModal('효과음·배경음 바꾸기',sfxModal)},
@@ -5065,7 +5066,7 @@ addEventListener('resize',()=>{clearTimeout(UIZ.t);UIZ.t=setTimeout(uiZoom,60)})
 // 내 결정 차례(대응·보호·반격 등)인데 다른 탭에 있으면 위쪽에 알림을 띄운다
 function myDecisionBanner(){let el=$('#myDecide');const t=typeof ATK==='function'&&ATK(),need=NET.on&&!NET.gm&&t&&t.phase==='respond'&&mineU(t.to);
  document.body.classList.toggle('my-decide',!!need);
- if(!need||UI.tab==='battle'){el?.remove();return}
+ if(!need||tabBt()){el?.remove();return}
  if(!el){el=document.createElement('button');el.id='myDecide';el.dataset.a='tab';el.dataset.v='battle';document.body.appendChild(el);if(sfxHas('voice'))SFX.play('voice')}
  el.innerHTML='<b>내 대응 차례예요</b><span>전투 탭에서 대응을 골라 주세요</span>'}
 setInterval(()=>{try{myDecisionBanner()}catch{}},700);
@@ -5406,6 +5407,67 @@ mark.ct-hit{background:rgba(232,196,96,.42);color:inherit;padding:0 1px;border-r
 .rj-q .rj-san span{color:#9fd3c3}
 .san-hint{margin:2px 0 8px}
 .san-hint b{color:var(--ink)}
+
+/* 무대 비율 고정: 무대를 가운데 두고 남는 자리는 어두운 여백 */
+.talk.fit-on{grid-template-columns:minmax(0,1fr);background:radial-gradient(120% 90% at 50% 45%,#141617 0%,#070808 70%)}
+.talk.fit-on>#tkStage{justify-self:center;align-self:center;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 10px 40px rgba(0,0,0,.55)}
+.talk.fit-on>.bar{grid-column:1}
+
+
+/* ───── 스탠딩 안 전투 창 ───── 무대(1600×772) 기준 배치
+   위: 라운드·차례 순서·안내 / 가운데: 적(보스는 크게) / 왼쪽 아래: 명령 / 오른쪽 아래: 탐사자 / 가운데 아래: 대사창 */
+#tkStage>.jb.jb-in{position:absolute;inset:0;z-index:6;display:block;background:none;overflow:visible;pointer-events:none;isolation:auto}
+.jb-in>*{pointer-events:auto}
+.jb-in .jb-vig{pointer-events:none;background:radial-gradient(ellipse 75% 70% at 50% 42%,transparent 55%,rgba(2,7,8,.42)),linear-gradient(transparent 70%,rgba(2,7,8,.38))}
+/* 위 띠 */
+.jb-in .jb-top{position:absolute;left:0;right:0;top:0;padding:10px 16px 0;pointer-events:none}
+.jb-in .jb-top>*{pointer-events:auto}
+.jb-in .jb-msg{width:min(620px,100%);min-height:34px;padding:5px 16px;font-size:16px;background:rgba(6,16,18,.72)}
+/* 가운데 적 */
+.jb-in .jb-stage{position:absolute;left:290px;right:330px;top:118px;height:340px;padding:0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
+.jb-in .jb-foes{height:100%;gap:28px;pointer-events:none}
+.jb-in .jb-foe{pointer-events:auto;flex:0 1 210px;height:78%;max-width:250px}
+.jb-in .jb-foe.boss{flex:0 1 330px;max-width:380px;height:100%}
+.jb-in .jb-foe.boss .jb-pl{width:min(100%,300px);border-color:#8a3b34}
+.jb-in .jb-foe.boss .jb-pl b::before{content:"보스 ";color:#e07a6a;font-weight:700}
+.jb-in .jb-foe .jb-pl{background:rgba(6,16,18,.8)}
+.jb-in .jb-empty{color:#cfc6ad;background:rgba(6,16,18,.7);padding:6px 14px}
+/* 아래: 명령(왼쪽)과 탐사자(오른쪽). 가운데는 대사창 자리 */
+.jb-in .jb-low{position:absolute;left:12px;right:12px;bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;min-height:0;padding:0;pointer-events:none}
+.jb-in .jb-low>*{pointer-events:auto}
+.jb-in .jb-cmd{width:262px;flex:none}
+.jb-in .jb-w{min-height:0;max-height:300px;overflow:auto;padding:8px 10px;background:rgba(9,21,24,.9)}
+.jb-in .jb-list button{font-size:15px;padding:3px 8px 3px 22px}
+.jb-in .jb-party{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:300px;flex:none;padding:0;max-height:330px;overflow:auto}
+.jb-in .jb-pc{position:relative;grid-template-columns:44px minmax(0,1fr);gap:8px;padding:5px 7px;background:rgba(9,21,24,.9);transform:none}
+.jb-in .jb-pc .jb-face{width:44px;min-height:56px}
+.jb-in .jb-pc .jb-st{font-size:12px;gap:1px}
+.jb-in .jb-lines{left:290px;right:330px;width:auto;min-width:0;bottom:200px}
+.jb-in .jb-fx{padding-top:120px}
+/* 대사창은 두 창 사이로 */
+body.stb-on:not(.stbf-on) #tkStage .dlg{left:290px;right:330px;bottom:12px;min-height:0;padding-left:26px;padding-right:26px;z-index:7;background:rgba(6,12,11,.78)}
+/* 배경이 잘 보이게: 서 있는 인물·얼굴 띠·배경만 보기 단추를 잠시 내린다 */
+body.stb-on:not(.stbf-on) #tkFigs{opacity:0;transition:opacity .4s}
+body.stb-on:not(.stbf-on) #tkCast,body.stb-on:not(.stbf-on) #tkCast *,body.stb-on #tkBgO{opacity:0;pointer-events:none}
+/* 지금 차례 강조 */
+.jb-in .jb-pc.now{border-color:#e8c46a;box-shadow:0 0 0 2px rgba(232,196,106,.55),0 0 24px rgba(232,196,106,.35);animation:stbNow 1.6s ease-in-out infinite}
+.jb-in .jb-foe.now img,.jb-in .jb-foe.now .jb-sil{filter:drop-shadow(0 0 14px rgba(224,90,70,.75)) drop-shadow(0 8px 14px rgba(0,0,0,.8))}
+.jb-in .jb-foe.now .jb-pl{border-color:#e05a46;box-shadow:0 0 0 2px rgba(224,90,70,.5),0 0 18px rgba(224,90,70,.35)}
+.jb-in .jb-pc.now::after,.jb-in .jb-foe.now .jb-pl::after{content:"차례";position:absolute;right:6px;top:5px;padding:0 7px;font:700 12px/20px var(--fb);color:#1a1206;background:#e8c46a;border-radius:2px}
+.jb-in .jb-foe.now .jb-pl{position:relative}.jb-in .jb-foe.now .jb-pl::after{background:#e05a46;color:#fff;top:-11px}
+@keyframes stbNow{50%{box-shadow:0 0 0 2px rgba(232,196,106,.85),0 0 34px rgba(232,196,106,.5)}}
+.jb-in .jb-o.on{transform:scale(1.22);border-color:#e8c46a;box-shadow:0 0 12px rgba(232,196,106,.6)}
+/* 차례가 바뀌면 무대를 가로지르는 띠 */
+.stb-turn{position:absolute;left:0;top:40%;width:100%;z-index:8;pointer-events:none;display:flex;justify-content:center;animation:stbTurn 1.5s ease forwards}
+.stb-turn b{padding:8px 60px;font:700 30px var(--fb);letter-spacing:.06em;color:#f4ead2;text-shadow:0 2px 8px #000;background:linear-gradient(90deg,transparent,rgba(20,14,6,.86) 20%,rgba(20,14,6,.86) 80%,transparent);border-top:1px solid rgba(232,196,106,.7);border-bottom:1px solid rgba(232,196,106,.7)}
+.stb-turn.foe b{border-color:rgba(224,90,70,.8);background:linear-gradient(90deg,transparent,rgba(40,8,6,.86) 20%,rgba(40,8,6,.86) 80%,transparent)}
+@keyframes stbTurn{0%{opacity:0;transform:translateX(-60px)}18%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateX(60px)}}
+/* 접기 */
+.stb-fold{position:absolute;right:56px;top:56px;z-index:9;padding:3px 10px;font:500 12px var(--fb);color:#d8cfb6;background:rgba(9,21,24,.85);border:1px solid #4e6a64;cursor:pointer}
+.jb-in.fold>*:not(.stb-fold){display:none!important}
+.jb-in .jb-o.on{transform:scale(1.25);z-index:1;border-color:#e8c46a;box-shadow:0 0 12px rgba(232,196,106,.65)}
+.jb-in .jb-o.done{opacity:.45}
+#tkStage>.jb.jb-in.fold{z-index:8}
 
 </style>
 <script id="add-js">
@@ -5876,7 +5938,7 @@ paintDock=function(){if(DOCK.tab.startsWith('x:')&&!ctCur())DOCK.tab='chat';cons
  dice?.insertAdjacentHTML('afterend',h);
  if(!d)return;hd.querySelector('[data-a=dockTab][data-v=chat]')?.classList.remove('on');
  const body=$('#dkBody'),L=ctMsgs(d);if(body){body.innerHTML=(d.vis!=='all'?`<p class="ct-note">● ${esc(ctSeeLabel(d))}에게만 보이는 탭이에요.</p>`:'')+(L.length?L.map(m=>`<div class="cm ${m.uid===ME?'me':''}"><b class="${isGmId(m.uid)?'gm':''}">${esc(m.uid||'?')}${isGmId(m.uid)?' (GM)':''}</b>${esc(m.txt||'')}<time>${hhmm(m.t)}</time></div>`).join(''):`<p class="dk-empty">아직 「${esc(d.name||'탭')}」에 글이 없어요.</p>`);body.scrollTop=body.scrollHeight}
- const i=$('#dkTxt');if(i){if(ctCanWrite(d))i.placeholder=`「${d.name||'탭'}」에 보내기 · /r 굴림은 주사위 탭으로 가요`;else{i.disabled=true;i.placeholder='마스터만 쓰는 탭이에요';el.querySelector('[data-a=dockSend]')?.setAttribute('disabled','')}}};
+ const i=$('#dkTxt');if(i){if(ctCanWrite(d))i.placeholder=`「${d.name||'탭'}」에 보내기 · /r 굴림 · /s 비밀 굴림`;else{i.disabled=true;i.placeholder='마스터만 쓰는 탭이에요';el.querySelector('[data-a=dockSend]')?.setAttribute('disabled','')}}};
 const _dockSendCt0=A.dockSend;
 A.dockSend=function(){const d=ctCur(),i=$('#dkTxt'),v=(i?.value||'').trim();if(!d||!v||v.startsWith('/'))return _dockSendCt0.call(A);i.value='';ctSend(d,v);CT.sig='';paintDock();$('#dkTxt')?.focus()};
 A.ctTab=function(e){DOCK.tab='x:'+e.dataset.v;DOCK.sig='';CT.sig='';paintDock();setTimeout(()=>$('#dkTxt')?.focus(),0)};
@@ -5959,6 +6021,97 @@ sanModal=function(){let h=_sanModalS0();const v=UI.san;if(!v||v.res)return h;
 document.addEventListener('keydown',ev=>{const t=ev.target;if(ev.key!=='Enter'||ev.isComposing||t?.dataset?.u!=='loss'||!UI.san||UI.san.res)return;ev.preventDefault();UI.san.loss=t.value;if(netBlocked('sanRoll',t))return;t.blur();A.sanRoll()},true);
 /* 손실 칸에 쓰는 동안 풀이 문장만 바꾼다 (창 전체를 다시 그리면 입력이 끊긴다) */
 document.addEventListener('input',ev=>{const t=ev.target;if(t?.dataset?.u!=='loss'||!UI.san||UI.san.res)return;const p=$('#modal .san-hint');if(p)p.innerHTML=sanLossTxt(t.value)});
+
+/* ───── 무대 비율 고정 ─────
+   창 모양이 1600×900과 다르면 무대가 남는 자리를 다 채우면서 가로세로 비율이 바뀌었다.
+   그러면 종이 극장 틀·인물·판정 쪽지·패널이 서로 다른 기준으로 늘어나 어긋났다.
+   이제 무대는 늘 처음 만든 비율(1600×772)을 지키고 남는 자리는 어두운 여백으로 둔다.
+   화면 설정의 「무대 비율」에서 「창 가득」을 고르면 예전처럼 채운다. */
+const FIT_RT=1600/772;
+const fitOn=()=>FXSET.stfit===undefined||+FXSET.stfit!==0;
+function stFit(){const st=$('#tkStage'),t=st?.parentElement;if(!st||!t?.classList.contains('talk'))return;
+ if(!fitOn()){if(t.classList.contains('fit-on')){st.style.removeProperty('width');st.style.removeProperty('height');t.classList.remove('fit-on','fit-side','fit-tb');requestAnimationFrame(()=>st.style.setProperty('--pu',(st.clientWidth/1600).toFixed(4)+'px'))}return}
+ const bar=t.querySelector(':scope>.bar'),W=t.clientWidth,H=t.clientHeight-(bar?bar.offsetHeight:0);if(W<20||H<20)return;
+ let w=W,h=W/FIT_RT;if(h>H){h=H;w=H*FIT_RT}w=Math.min(W,Math.round(w));h=Math.min(H,Math.round(h));if(W-w<=3)w=W;if(H-h<=3)h=H;
+ if(st.style.width!==w+'px')st.style.width=w+'px';if(st.style.height!==h+'px')st.style.height=h+'px';t.classList.add('fit-on');
+ /* 종이 극장 단위(--pu)는 무대 너비에서 나온다. 크기를 바꾼 그 자리에서 같이 맞춘다 */
+ const pu=(w/1600).toFixed(4)+'px';if(st.style.getPropertyValue('--pu')!==pu)st.style.setProperty('--pu',pu);
+ t.classList.toggle('fit-side',w<W-2);t.classList.toggle('fit-tb',h<H-2)}
+const FIT_OBS=new ResizeObserver(()=>stFit());let FIT_TK=null;
+function fitWatch(){const t=$('#tkStage')?.parentElement;if(t&&t!==FIT_TK){FIT_TK=t;FIT_OBS.disconnect();FIT_OBS.observe(t);const bar=t.querySelector(':scope>.bar');if(bar)FIT_OBS.observe(bar)}stFit()}
+new MutationObserver(fitWatch).observe(document.body,{childList:true,subtree:true});addEventListener('resize',stFit);
+const _fxPrefsF0=fxPrefsHTML;
+fxPrefsHTML=function(){const h=_fxPrefsF0(),v=fitOn()?1:0,sel=`<label class="f">무대 비율<select data-c="fxSet" data-k="stfit"><option value="1" ${v?'selected':''}>고정 (어느 창에서나 같은 구도)</option><option value="0" ${v?'':'selected'}>창 가득 (비율이 바뀜)</option></select></label>`;
+ const i=h.indexOf('<label class="f">화면 흔들림');return i<0?h+sel:h.slice(0,i)+sel+h.slice(i)};
+document.addEventListener('change',ev=>{if(ev.target?.dataset?.k==='stfit')setTimeout(stFit,0)});
+fitWatch();
+
+/* ── 다시보기 화면도 같은 비율로 ──
+   다시보기는 무대가 창 전체를 채워서 창 모양마다 구도가 달라졌다.
+   무대를 1600×772 크기로 두고 창에 맞게 통째로 키우거나 줄여 가운데 놓는다 (글자 크기도 함께 맞춰진다). */
+const FIT_REP='<style>#stage{inset:auto!important;left:var(--rl,0)!important;top:var(--rt,0)!important;width:1600px!important;height:772px!important;zoom:var(--rz,1)}</style><script>(function(){const R=document.documentElement;function f(){const W=innerWidth,H=innerHeight,z=Math.min(W/1600,H/772);R.style.setProperty("--rz",z.toFixed(4));R.style.setProperty("--rl",((W-1600*z)/2/z).toFixed(1)+"px");R.style.setProperty("--rt",((H-772*z)/2/z).toFixed(1)+"px")}f();addEventListener("resize",f)})();<\/script>';
+const _repHtmlF0=repHtml;
+repHtml=function(d){const h=_repHtmlF0(d),i=h.lastIndexOf('<\/body>');return i<0?h:h.slice(0,i)+FIT_REP+h.slice(i)};
+
+/* ───── 비밀 굴림 명령 /s ─────
+   /s1d100, /s 2d6+1, /s1d100 함정 찾기 처럼 쓰면 나와 마스터만 결과를 본다.
+   채팅창(만든 탭 포함)·은닉 대화·대사 입력칸 어디서나 된다. 예전 명령 /gr, /비밀 도 그대로 된다.
+   대사 입력칸에서는 /r1d100 처럼 붙여 써도 공개 굴림이 된다 (전에는 띄어 써야 했다). */
+const SR_RE=/^\/(?:s|gr|secret|비밀|시크릿)(?=[\s\d]|$)\s*([\s\S]*)$/i;
+function srSplit(a){a=String(a||'').trim();if(!a)return{sp:'1d100',lbl:''};if(exprOk(a))return{sp:a,lbl:''};const m=a.match(/^(\S+)\s+([\s\S]+)$/);if(m&&exprOk(m[1]))return{sp:m[1],lbl:m[2].trim().slice(0,40)};return null}
+function srCmd(txt){const m=String(txt||'').trim().match(SR_RE);if(!m)return false;const x0=srSplit(m[1]);if(!x0){toast('비밀 굴림 형식: /s1d100 또는 /s 2d6+1 (뒤에 이름을 붙여도 돼요)',1);return'bad'}
+ const x=exprRoll(x0.sp),lbl=(x0.lbl?x0.lbl+' · ':'')+'비밀 굴림 '+x0.sp;
+ privRoll({who:ME,skill:x0.lbl||'자유 굴림',lbl,val:x.total,lv:2,grade:x.txt,ok:true,by:ME,vis:'self'},true);toast(`비밀 굴림 ${x0.sp} → ${x.total}  (나와 마스터만 봐요)`);return true}
+/* 채팅창: 기본 채팅·주사위·만든 탭 모두 이 함수를 거친다 */
+const _dockSendS0=A.dockSend;
+A.dockSend=function(){const i=$('#dkTxt'),r=srCmd(i?.value);if(!r)return _dockSendS0.apply(A,arguments);if(r===true){i.value='';DOCK.sig='';paintDock();$('#dkTxt')?.focus()}};
+/* 은닉 대화 */
+const _msgDoS0=A.msgDo;
+A.msgDo=function(){const t=$('#msgTxt'),r=srCmd(t?t.value:UI.msg.txt);if(!r)return _msgDoS0.apply(A,arguments);if(r===true){if(t)t.value='';UI.msg.txt='';$('#msgTxt')?.focus()}};
+/* 대사 입력칸: /s 는 비밀 굴림, /r1d100 처럼 띄어 쓰지 않은 공개 굴림도 받는다 */
+const _talkSendS0=A.talkSend;
+A.talkSend=function(){const t=$('#tkTxt');if(!t)return _talkSendS0.apply(A,arguments);const r=srCmd(t.value);
+ if(r===true){t.value='';UI.draft='';try{typingWrite(false)}catch{}t.focus();return}if(r)return;
+ const p=t.value.trim().match(/^\/(?:r|roll|굴림)(?=\d)([\s\S]*)$/i);if(p)t.value='/r '+p[1];return _talkSendS0.apply(A,arguments)};
+/* 입력칸 안내 문구에 /s 를 알린다 */
+const _paintDockS0=paintDock;
+paintDock=function(){_paintDockS0();const i=$('#dkTxt');if(i&&i.placeholder.includes('/gr'))i.placeholder=i.placeholder.replace('/gr 비밀 굴림','/s 비밀 굴림')};
+
+/* ───── 스탠딩 안의 전투 ─────
+   하우스 룰 「전투를 스탠딩 화면에서」를 켜면(기본 켬) 전투가 시작돼도 화면이 전투 탭으로 넘어가지 않는다.
+   대신 스탠딩 무대 위에 전투 창(차례 순서·적 카드·명령·탐사자 칸)이 겹쳐 뜬다. 배경·인물·대사·연출은 그대로 이어진다.
+   본 스크립트의 UI.tab==='battle' 검사는 build.py에서 tabBt()로 바뀌어 있어, 이 상태에서도 전투 그리기·연출이 돈다.
+   각자 「전투 창 접기」로 잠깐 내려 두고 무대만 볼 수 있다(전투 진행은 그대로). */
+{const i=RULES.findIndex(r=>r[0]==='btAutoTab');RULES.splice(i<0?RULES.length:i+1,0,['btTalk',true,'bool','stage','전투를 스탠딩 화면에서','켜면 전투 탭으로 넘어가지 않고 무대 위에 전투 창이 겹쳐 떠요. 끄면 예전처럼 전투 탭으로 넘어가요']);RD.btTalk=true}
+const STB={fold:false};
+const btLive=()=>units().length>0;
+function stbOn(){return UI.tab==='talk'&&!!R('btTalk')&&btLive()}
+const STB_HTML=()=>`<div class="jb-vig"></div><div id="jbTop" class="jb-top"></div><div id="jbStage" class="jb-stage"></div><div class="jb-low"><div id="jbCmd" class="jb-cmd"></div><div id="jbParty" class="jb-party"></div></div><div id="jbResp"></div><div id="jbFx" class="jb-fx" data-a="csSkip"></div><div id="jbGm"></div><div id="jbLines" class="jb-lines" aria-live="polite"></div><button class="stb-fold" data-a="stbFold" title="전투 창을 잠깐 접고 무대만 봐요 (전투는 계속돼요)"></button>`;
+function stbSync(){const st=$('#tkStage'),want=stbOn();let el=st?.querySelector(':scope>.jb');document.body.classList.toggle('stb-on',!!(want&&st));
+ if(!st)return false;if(want&&!el){el=document.createElement('section');el.className='jb jb-in';el.innerHTML=STB_HTML();st.append(el);JB_SIG={};return true}
+ if(!want&&el){el.remove();JB_SIG={}}if(el)el.classList.toggle('fold',STB.fold);document.body.classList.toggle('stbf-on',!!(want&&STB.fold));const f=el?.querySelector('.stb-fold');if(f)f.textContent=STB.fold?'전투 창 펴기':'전투 창 접기';return false}
+const _paintStb0=paint;
+paint=function(){stbSync();return _paintStb0.apply(this,arguments)};
+const _renderMainStb0=renderMain;
+renderMain=function(){const r=_renderMainStb0.apply(this,arguments);if(stbSync())paintBattle();return r};
+A.stbFold=function(){STB.fold=!STB.fold;stbSync()};
+/* 자동 화면 이동: 스탠딩에서 전투할 때는 전투 탭으로 보내지 않고 스탠딩으로 모은다 */
+const _goTabSetStb0=goTabSet;
+goTabSet=function(tab){if(tab==='battle'&&R('btTalk'))tab='talk';return _goTabSetStb0(tab)};
+/* 전투 대사칸(jbSay)이 없을 때도 전투 그리기가 멈추지 않게 */
+const _jbSayPaintStb0=jbSayPaint;
+jbSayPaint=function(){if(!$('#jbSp'))return;return _jbSayPaintStb0.apply(this,arguments)};
+
+/* 보스 표시: 마스터가 정한 보스(units/<k>/boss), 아니면 적이 둘 이상일 때 최대 체력이 다른 적의 1.5배 이상인 적 */
+function stbBoss(){const F=units().filter(u=>u.side==='foe');const set=new Set(F.filter(u=>u.boss).map(u=>u.k));if(set.size||F.length<2)return F.length===1?new Set([F[0].k]):set;
+ const hp=F.map(u=>[u.k,uHpMax(u)||0]).sort((a,b)=>b[1]-a[1]);if(hp[0][1]>=1.5*(hp[1][1]||1))set.add(hp[0][0]);return set}
+const _foeHtmlStb0=foeHtml;
+foeHtml=function(u,B,gm){const h=_foeHtmlStb0(u,B,gm);if(!$('.jb-in')||!stbBoss().has(u.k))return h;return h.replace('class="jb-foe ','class="jb-foe boss ')};
+/* 차례가 바뀌면 띠를 한 번 띄운다 */
+const _paintBattleStb0=paintBattle;
+paintBattle=function(){const r=_paintBattleStb0.apply(this,arguments);const jb=$('.jb-in');if(!jb)return r;const B=BT(),k=B.cur?.k||'';
+ if(k&&k!==STB.cur){const first=STB.cur===undefined;STB.cur=k;const u=uOf(k);if(u&&!first&&!STB.fold){const st=$('#tkStage');st.querySelector('.stb-turn')?.remove();const d=document.createElement('div');d.className='stb-turn '+(u.side==='foe'?'foe':'pc');d.innerHTML=`<b>${esc(uName(u))}의 차례</b>`;st.append(d);setTimeout(()=>d.remove(),1600)}}
+ if(!k)STB.cur='';return r};
 
 </script>
 <style id="art-css">
